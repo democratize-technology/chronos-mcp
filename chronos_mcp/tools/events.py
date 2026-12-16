@@ -584,7 +584,7 @@ async def search_events(
                             account_alias=account,
                         )
                         events.extend(cal_events)
-                    except Exception:  # noqa: S112 - intentional skip of erroring calendars
+                    except Exception:  # noqa: S112  # nosec B112 - intentional skip
                         continue
 
                 # Limit results

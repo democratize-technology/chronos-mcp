@@ -47,7 +47,7 @@ class InputValidator:
         "localhost",
         "localhost.localdomain",
         "127.0.0.1",
-        "0.0.0.0",
+        "0.0.0.0",  # nosec B104 - SSRF blocklist entry, not a bind address
         "::1",
         "::ffff:127.0.0.1",
     ]
