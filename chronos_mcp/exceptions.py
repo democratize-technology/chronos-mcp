@@ -269,6 +269,13 @@ class AttendeeValidationError(ValidationError):
         )
 
 
+class AccessDeniedError(ChronosError):
+    """Raised when the active access level forbids the requested operation"""
+
+    def __init__(self, message: str, **kwargs):
+        super().__init__(message, error_code="ACCESS_DENIED", **kwargs)
+
+
 # Error Handling Utilities
 class ErrorHandler:
     """Utility class for consistent error handling"""

@@ -2,6 +2,7 @@
 Chronos MCP Tools - Modular tool definitions
 """
 
+from ..access import ALL_TOOLS, EVERYTHING, READ_ONLY, READ_ONLY_TOOLS
 from .accounts import register_account_tools
 from .bulk import register_bulk_tools
 from .calendars import register_calendar_tools
@@ -19,7 +20,7 @@ __all__ = [
 ]
 
 
-def register_all_tools(mcp, managers):
+def register_all_tools(mcp, managers, access_level=EVERYTHING):
     """Register all tool modules with the MCP server"""
     register_account_tools(mcp, managers)
     register_calendar_tools(mcp, managers)
@@ -27,3 +28,7 @@ def register_all_tools(mcp, managers):
     register_task_tools(mcp, managers)
     register_journal_tools(mcp, managers)
     register_bulk_tools(mcp, managers)
+
+    if access_level == READ_ONLY:
+        for name in sorted(ALL_TOOLS - READ_ONLY_TOOLS):
+            mcp.remove_tool(name)

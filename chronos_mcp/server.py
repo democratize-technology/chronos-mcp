@@ -2,8 +2,11 @@
 Chronos MCP Server - Advanced CalDAV Management
 """
 
+import sys
+
 from fastmcp import FastMCP
 
+from .access import access_from_args, resolve_access_level, set_access_level
 from .accounts import AccountManager
 from .bulk import BulkOperationManager
 from .calendars import CalendarManager
@@ -19,6 +22,14 @@ logger = setup_logging()
 mcp = FastMCP("chronos-mcp")
 
 logger.info("Initializing Chronos MCP Server...")
+
+try:
+    # Resolve access level: --access flag wins, then CHRONOS_ACCESS, then default.
+    access_level = resolve_access_level(access_from_args(sys.argv[1:]))
+    set_access_level(access_level)
+except ValueError as e:
+    print(f"chronos-mcp: {e}", file=sys.stderr)
+    sys.exit(2)
 
 try:
     config_manager = ConfigManager()
@@ -44,7 +55,7 @@ try:
         "bulk_manager": bulk_manager,
     }
 
-    register_all_tools(mcp, managers)
+    register_all_tools(mcp, managers, access_level)
     logger.info("All tools registered successfully")
 
 except Exception as e:
