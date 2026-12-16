@@ -6,7 +6,7 @@ eliminating code duplication across events, tasks, and journals managers.
 """
 
 import logging
-from typing import Any, Optional
+from typing import Any
 
 from icalendar import Calendar as iCalendar  # type: ignore[import-untyped]
 
@@ -17,7 +17,7 @@ def get_item_with_fallback(
     calendar,
     uid: str,
     item_type: str,
-    request_id: Optional[str] = None,
+    request_id: str | None = None,
 ) -> Any:
     """
     Get CalDAV item by UID with automatic fallback to full search.

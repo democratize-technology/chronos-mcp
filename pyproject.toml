@@ -53,6 +53,7 @@ dev = [
     "types-python-dateutil",
     "types-icalendar",
     "mypy>=1.0.0",
+    "radicale>=3.0",
 ]
 secure = [
     "keyring>=24.0.0",
@@ -79,6 +80,13 @@ chronos-mcp = "chronos_mcp.server:main"
 [tool.black]
 target-version = ["py310", "py311", "py312"]
 line-length = 100
+
+[tool.ruff.lint]
+ignore = [
+    "BLE001", # broad `except Exception` is intentional: all errors are sanitized centrally
+    "B008",   # FastMCP/pydantic idiom: Field(...) in parameter defaults
+    "RUF012", # mutable class attributes here are read-only constants or pydantic fields
+]
 
 [tool.isort]
 profile = "black"
