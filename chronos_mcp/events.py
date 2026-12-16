@@ -395,9 +395,7 @@ class EventManager:
         try:
             tz = resolve_timezone(timezone_name)
         except ValueError as e:
-            raise EventCreationError(
-                summary or event_uid, str(e), request_id=request_id
-            )
+            raise EventCreationError(summary or event_uid, str(e), request_id=request_id)
 
         calendar = self.calendars.get_calendar(calendar_uid, account_alias, request_id=request_id)
         if not calendar:
@@ -518,7 +516,7 @@ class EventManager:
 
             # Save the updated event
             ensure_fixed_offset_vtimezone(ical, tz)
-            ical.add_missing_timezones()
+            ical.add_missing_timezones()  # type: ignore[attr-defined]
             caldav_event.data = ical.to_ical().decode("utf-8")
             caldav_event.save()
             # Parse and return the updated event

@@ -3,7 +3,7 @@ Utility functions for Chronos MCP
 """
 
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Optional, Tuple, Union
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -35,7 +35,7 @@ def parse_datetime(dt_str: Union[str, datetime]) -> datetime:
         raise ValueError(f"Invalid datetime format: {dt_str}")
 
 
-def resolve_timezone(tz_name: Optional[str]) -> Optional[timezone]:
+def resolve_timezone(tz_name: Optional[str]) -> Optional[tzinfo]:
     """Resolve a timezone name to a tzinfo.
 
     Accepts either an IANA name ('Europe/Prague') or a fixed UTC offset
@@ -68,7 +68,7 @@ def resolve_timezone(tz_name: Optional[str]) -> Optional[timezone]:
         raise ValueError(f"Unknown timezone: '{tz_name}' (offset out of range)")
 
 
-def apply_timezone(dt: datetime, tz: Optional[timezone]) -> datetime:
+def apply_timezone(dt: datetime, tz: Optional[tzinfo]) -> datetime:
     """Attach/convert dt to an explicit zone (named or fixed-offset).
 
     A naive dt is localized to tz; an aware dt is converted to tz. If tz is
@@ -82,9 +82,7 @@ def apply_timezone(dt: datetime, tz: Optional[timezone]) -> datetime:
     return dt.astimezone(tz)
 
 
-def normalize_datetime_for_storage(
-    dt: datetime, tz: Optional[timezone]
-) -> datetime:
+def normalize_datetime_for_storage(dt: datetime, tz: Optional[tzinfo]) -> datetime:
     """Prepare dt for icalendar serialization.
 
     With an explicit tz (from resolve_timezone), the caller asked for that
@@ -98,7 +96,7 @@ def normalize_datetime_for_storage(
     return ensure_ical_safe(dt)
 
 
-def fixed_offset_vtimezone(tz: timezone) -> iTimezone:
+def fixed_offset_vtimezone(tz: tzinfo) -> iTimezone:
     """Build a VTIMEZONE component for a bare fixed-offset tzinfo.
 
     icalendar's Calendar.add_missing_timezones() only knows how to build
@@ -111,6 +109,7 @@ def fixed_offset_vtimezone(tz: timezone) -> iTimezone:
     """
     name = tz.tzname(None)
     offset = tz.utcoffset(None)
+    assert offset is not None  # fixed-offset tz always has one
     total_seconds = int(offset.total_seconds())
     sign = "+" if total_seconds >= 0 else "-"
     total_seconds = abs(total_seconds)
@@ -126,10 +125,10 @@ def fixed_offset_vtimezone(tz: timezone) -> iTimezone:
         "END:STANDARD\r\n"
         "END:VTIMEZONE\r\n"
     )
-    return iTimezone.from_ical(ics)
+    return iTimezone.from_ical(ics)  # type: ignore[return-value]
 
 
-def ensure_fixed_offset_vtimezone(cal, tz: Optional[timezone]) -> None:
+def ensure_fixed_offset_vtimezone(cal, tz: Optional[tzinfo]) -> None:
     """Insert a fixed-offset VTIMEZONE into cal if tz needs one and it's missing.
 
     No-op for named zones (ZoneInfo) -- those are handled by
