@@ -6,7 +6,8 @@ import uuid
 from datetime import datetime, timezone
 
 import caldav  # type: ignore[import-untyped,import-not-found]
-from caldav import Event as CalDAVEvent
+import caldav.lib.error
+from caldav.calendarobjectresource import Event as CalDAVEvent
 from icalendar import Calendar as iCalendar  # type: ignore[import-untyped]
 from icalendar import Journal as iJournal  # type: ignore[import-untyped]
 

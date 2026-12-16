@@ -5,7 +5,8 @@ Calendar operations for Chronos MCP
 import uuid
 
 import caldav  # type: ignore[import-untyped,import-not-found]
-from caldav import Calendar as CalDAVCalendar
+import caldav.lib.error
+from caldav.collection import Calendar as CalDAVCalendar
 
 from .accounts import AccountManager
 from .exceptions import (

@@ -10,7 +10,9 @@ from enum import Enum
 from typing import Any
 
 import caldav  # type: ignore[import-untyped,import-not-found]
-from caldav import DAVClient, Principal
+import caldav.lib.error
+from caldav.collection import Principal
+from caldav.davclient import DAVClient
 
 from .config import ConfigManager
 from .credentials import get_credential_manager
@@ -159,7 +161,7 @@ class AccountManager:
             raise AccountAuthenticationError(alias, request_id=request_id)
 
         # Retry logic with exponential backoff
-        last_exception = None
+        last_exception: Exception | None = None
         for attempt in range(self._max_retries):
             health.total_attempts += 1
 
@@ -386,7 +388,7 @@ class AccountManager:
                 if principal:
                     calendars = principal.calendars()
                     result["connected"] = True
-                    result["calendars"] = len(calendars)
+                    result["calendars"] = len(calendars)  # type: ignore[arg-type]  # caldav stubs type calendars() as list | Coroutine
         except ChronosError as e:
             # Use sanitized error message for user response
             result["error"] = ErrorSanitizer.get_user_friendly_message(e)
