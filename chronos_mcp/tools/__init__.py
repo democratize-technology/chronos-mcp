@@ -30,5 +30,7 @@ def register_all_tools(mcp, managers, access_level=EVERYTHING):
     register_bulk_tools(mcp, managers)
 
     if access_level == READ_ONLY:
+        # fastmcp 2 has FastMCP.remove_tool; fastmcp 3+ moved it to local_provider
+        remove_tool = getattr(mcp, "remove_tool", None) or mcp.local_provider.remove_tool
         for name in sorted(ALL_TOOLS - READ_ONLY_TOOLS):
-            mcp.remove_tool(name)
+            remove_tool(name)

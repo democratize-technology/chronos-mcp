@@ -102,18 +102,25 @@ class TestResolveAccessLevel:
         assert access_from_args(["--verbose"]) is None
 
 
+async def _tool_names(mcp):
+    """Registered tool names; fastmcp 2 has get_tools(), fastmcp 3+ list_tools()."""
+    if hasattr(mcp, "get_tools"):
+        return set(await mcp.get_tools())
+    return {t.name for t in await mcp.list_tools()}
+
+
 class TestRegistration:
     @pytest.mark.asyncio
     async def test_everything_registers_all_tools(self):
         mcp = FastMCP("test")
         register_all_tools(mcp, {}, EVERYTHING)
-        assert set(await mcp.get_tools()) == ALL_TOOLS
+        assert await _tool_names(mcp) == ALL_TOOLS
 
     @pytest.mark.asyncio
     async def test_read_only_registers_only_read_tools(self):
         mcp = FastMCP("test")
         register_all_tools(mcp, {}, READ_ONLY)
-        names = set(await mcp.get_tools())
+        names = await _tool_names(mcp)
         assert names == READ_ONLY_TOOLS
         assert "create_event" not in names
         assert "bulk_delete_events" not in names
@@ -122,7 +129,7 @@ class TestRegistration:
     async def test_default_is_everything(self):
         mcp = FastMCP("test")
         register_all_tools(mcp, {})
-        assert set(await mcp.get_tools()) == ALL_TOOLS
+        assert await _tool_names(mcp) == ALL_TOOLS
 
 
 class TestNoSend:
