@@ -3,10 +3,10 @@ Calendar operations for Chronos MCP
 """
 
 import uuid
-from typing import List, Optional
 
 import caldav  # type: ignore[import-untyped,import-not-found]
-from caldav import Calendar as CalDAVCalendar
+import caldav.lib.error
+from caldav.collection import Calendar as CalDAVCalendar
 
 from .accounts import AccountManager
 from .exceptions import (
@@ -29,8 +29,8 @@ class CalendarManager:
         self.accounts = account_manager
 
     def list_calendars(
-        self, account_alias: Optional[str] = None, request_id: Optional[str] = None
-    ) -> List[Calendar]:
+        self, account_alias: str | None = None, request_id: str | None = None
+    ) -> list[Calendar]:
         """List all calendars for an account - raises exceptions on failure"""
         request_id = request_id or str(uuid.uuid4())
 
@@ -70,11 +70,11 @@ class CalendarManager:
     def create_calendar(
         self,
         name: str,
-        description: Optional[str] = None,
-        color: Optional[str] = None,
-        account_alias: Optional[str] = None,
-        request_id: Optional[str] = None,
-    ) -> Optional[Calendar]:
+        description: str | None = None,
+        color: str | None = None,
+        account_alias: str | None = None,
+        request_id: str | None = None,
+    ) -> Calendar | None:
         """Create a new calendar - raises exceptions on failure"""
         request_id = request_id or str(uuid.uuid4())
 
@@ -118,8 +118,8 @@ class CalendarManager:
     def delete_calendar(
         self,
         calendar_uid: str,
-        account_alias: Optional[str] = None,
-        request_id: Optional[str] = None,
+        account_alias: str | None = None,
+        request_id: str | None = None,
     ) -> bool:
         """Delete a calendar - raises exceptions on failure"""
         request_id = request_id or str(uuid.uuid4())
@@ -169,9 +169,9 @@ class CalendarManager:
     def get_calendar(
         self,
         calendar_uid: str,
-        account_alias: Optional[str] = None,
-        request_id: Optional[str] = None,
-    ) -> Optional[CalDAVCalendar]:
+        account_alias: str | None = None,
+        request_id: str | None = None,
+    ) -> CalDAVCalendar | None:
         """Get CalDAV calendar object by UID - internal utility method"""
         principal = self.accounts.get_principal(account_alias)
         if not principal:

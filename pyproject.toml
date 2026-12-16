@@ -80,6 +80,13 @@ chronos-mcp = "chronos_mcp.server:main"
 target-version = ["py310", "py311", "py312"]
 line-length = 100
 
+[tool.ruff.lint]
+ignore = [
+    "BLE001", # broad `except Exception` is intentional: all errors are sanitized centrally
+    "B008",   # FastMCP/pydantic idiom: Field(...) in parameter defaults
+    "RUF012", # mutable class attributes here are read-only constants or pydantic fields
+]
+
 [tool.isort]
 profile = "black"
 line_length = 100

@@ -2,7 +2,7 @@
 Calendar management tools for Chronos MCP
 """
 
-from typing import Any, Dict, Optional
+from typing import Any
 
 from pydantic import Field
 
@@ -14,15 +14,13 @@ from .base import create_success_response, handle_tool_errors
 logger = setup_logging()
 
 # Module-level managers dictionary for dependency injection
-_managers: Dict[str, Any] = {}
+_managers: dict[str, Any] = {}
 
 
 # Calendar tool functions - defined as standalone functions for importability
 async def list_calendars(
-    account: Optional[str] = Field(
-        None, description="Account alias (uses default if not specified)"
-    ),
-) -> Dict[str, Any]:
+    account: str | None = Field(None, description="Account alias (uses default if not specified)"),
+) -> dict[str, Any]:
     """List all calendars for an account"""
     calendars = _managers["calendar_manager"].list_calendars(account)
 
@@ -45,12 +43,10 @@ async def list_calendars(
 
 async def create_calendar(
     name: str = Field(..., description="Calendar name"),
-    description: Optional[str] = Field(None, description="Calendar description"),
-    color: Optional[str] = Field(None, description="Calendar color (hex format)"),
-    account: Optional[str] = Field(
-        None, description="Account alias (uses default if not specified)"
-    ),
-) -> Dict[str, Any]:
+    description: str | None = Field(None, description="Calendar description"),
+    color: str | None = Field(None, description="Calendar color (hex format)"),
+    account: str | None = Field(None, description="Account alias (uses default if not specified)"),
+) -> dict[str, Any]:
     """Create a new calendar"""
     try:
         # Validate inputs
@@ -82,11 +78,9 @@ async def create_calendar(
 @handle_tool_errors
 async def delete_calendar(
     calendar_uid: str = Field(..., description="Calendar UID to delete"),
-    account: Optional[str] = Field(
-        None, description="Account alias (uses default if not specified)"
-    ),
+    account: str | None = Field(None, description="Account alias (uses default if not specified)"),
     request_id: str | None = None,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Delete a calendar"""
     # Validate inputs
     calendar_uid = InputValidator.validate_uid(calendar_uid)
@@ -121,8 +115,8 @@ delete_calendar.fn = delete_calendar  # type: ignore[attr-defined]
 
 # Export all tools for backwards compatibility
 __all__ = [
-    "list_calendars",
     "create_calendar",
     "delete_calendar",
+    "list_calendars",
     "register_calendar_tools",
 ]

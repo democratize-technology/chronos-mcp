@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 
 @dataclass
@@ -11,14 +11,14 @@ class SearchOptions:
     """Options for CalDAV component search functionality."""
 
     query: str
-    fields: List[str]
-    component_types: List[str] = field(default_factory=lambda: ["VEVENT"])
+    fields: list[str]
+    component_types: list[str] = field(default_factory=lambda: ["VEVENT"])
     case_sensitive: bool = False
     match_type: str = "contains"
     use_regex: bool = False
-    date_start: Optional[datetime] = None
-    date_end: Optional[datetime] = None
-    max_results: Optional[int] = None
+    date_start: datetime | None = None
+    date_end: datetime | None = None
+    max_results: int | None = None
 
     def __post_init__(self):
         valid_types = ["contains", "starts_with", "ends_with", "exact", "regex"]
@@ -38,9 +38,9 @@ class SearchOptions:
             flags = 0 if self.case_sensitive else re.IGNORECASE
             self.pattern = re.compile(self.query, flags)
 
-    def _get_default_fields(self) -> List[str]:
+    def _get_default_fields(self) -> list[str]:
         """Get default search fields based on component types."""
-        fields = set(["summary", "description"])  # Common fields
+        fields = {"summary", "description"}  # Common fields
 
         if "VEVENT" in self.component_types:
             fields.update(["location"])
@@ -54,7 +54,7 @@ class SearchOptions:
         return list(fields)
 
 
-def _matches_component_type(component: Dict[str, Any], options: SearchOptions) -> bool:
+def _matches_component_type(component: dict[str, Any], options: SearchOptions) -> bool:
     """Check if component matches the requested component types."""
     component_type = component.get(
         "component_type", "VEVENT"
@@ -71,14 +71,14 @@ def _matches_component_type(component: Dict[str, Any], options: SearchOptions) -
 
 
 def search_components(
-    components: List[Dict[str, Any]], options: SearchOptions
-) -> List[Dict[str, Any]]:
+    components: list[dict[str, Any]], options: SearchOptions
+) -> list[dict[str, Any]]:
     """Search CalDAV components (events, tasks, journals) based on provided options."""
     if not options.query and not (options.date_start or options.date_end):
         # Filter by component type even if no query
         return [comp for comp in components if _matches_component_type(comp, options)]
 
-    def matches_text(component: Dict[str, Any]) -> bool:
+    def matches_text(component: dict[str, Any]) -> bool:
         if not options.query:
             return True
 
@@ -110,16 +110,17 @@ def search_components(
             elif options.match_type == "starts_with":
                 if value_str.startswith(query):
                     return True
-            elif options.match_type == "ends_with":
-                if value_str.endswith(query):
-                    return True
-            elif options.match_type == "exact":
-                if value_str == query:
-                    return True
+            elif (
+                options.match_type == "ends_with"
+                and value_str.endswith(query)
+                or options.match_type == "exact"
+                and value_str == query
+            ):
+                return True
 
         return False
 
-    def matches_date(component: Dict[str, Any]) -> bool:
+    def matches_date(component: dict[str, Any]) -> bool:
         if not (options.date_start or options.date_end):
             return True
 
@@ -142,10 +143,8 @@ def search_components(
 
         if options.date_start and date_field < options.date_start:
             return False
-        if options.date_end and date_field > options.date_end:
-            return False
 
-        return True
+        return not (options.date_end and date_field > options.date_end)
 
     results = [
         component
@@ -162,7 +161,7 @@ def search_components(
 
 
 def calculate_relevance_score(
-    component: Dict[str, Any],
+    component: dict[str, Any],
     options: SearchOptions,
     current_time: datetime | None = None,
 ) -> float:
@@ -252,8 +251,8 @@ def calculate_relevance_score(
 
 
 def search_components_ranked(
-    components: List[Dict[str, Any]], options: SearchOptions
-) -> List[Tuple[Dict[str, Any], float]]:
+    components: list[dict[str, Any]], options: SearchOptions
+) -> list[tuple[dict[str, Any], float]]:
     """Search CalDAV components and return them with relevance scores."""
     matching_components = search_components(components, options)
 
@@ -271,7 +270,7 @@ def search_components_ranked(
 
 
 # Backward compatibility functions
-def search_events(events: List[Dict[str, Any]], options: SearchOptions) -> List[Dict[str, Any]]:
+def search_events(events: list[dict[str, Any]], options: SearchOptions) -> list[dict[str, Any]]:
     """Search events - backward compatibility wrapper."""
     # Ensure we're only searching events for backward compatibility
     event_options = SearchOptions(
@@ -289,8 +288,8 @@ def search_events(events: List[Dict[str, Any]], options: SearchOptions) -> List[
 
 
 def search_events_ranked(
-    events: List[Dict[str, Any]], options: SearchOptions
-) -> List[Tuple[Dict[str, Any], float]]:
+    events: list[dict[str, Any]], options: SearchOptions
+) -> list[tuple[dict[str, Any], float]]:
     """Search events and return them with relevance scores - backward compatibility wrapper."""
     # Ensure we're only searching events for backward compatibility
     event_options = SearchOptions(

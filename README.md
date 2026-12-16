@@ -197,6 +197,23 @@ Create `~/.chronos/accounts.json`:
 ./run_chronos.sh
 ```
 
+### Access Levels
+
+Restrict which tools the server exposes with `--access` or the `CHRONOS_ACCESS` env var (flag wins):
+
+| Level | Behaviour |
+|-------|-----------|
+| `everything` (default) | All tools, unchanged behaviour. |
+| `no-send` | All tools, but creating, updating or deleting events with attendees is refused before anything is written (bulk operations apply the rule per item). |
+| `read-only` | Only read tools are registered: `list_*`, `get_events_range`, `search_events`, `test_account`. |
+
+```bash
+python -m chronos_mcp --access read-only
+CHRONOS_ACCESS=no-send python -m chronos_mcp
+```
+
+An unknown value exits at startup listing the valid levels.
+
 ### Basic Operations
 
 List all configured accounts:

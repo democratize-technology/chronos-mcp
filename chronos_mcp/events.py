@@ -4,16 +4,19 @@ Event operations for Chronos MCP
 
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import caldav  # type: ignore[import-untyped,import-not-found]
-from caldav import Event as CalDAVEvent
+import caldav.lib.error
+from caldav.calendarobjectresource import Event as CalDAVEvent
 from icalendar import Calendar as iCalendar  # type: ignore[import-untyped]
 from icalendar import Event as iEvent  # type: ignore[import-untyped]
 
+from .access import enforce_no_send
 from .caldav_utils import get_item_with_fallback
 from .calendars import CalendarManager
 from .exceptions import (
+    AccessDeniedError,
     CalendarNotFoundError,
     EventCreationError,
     EventDeletionError,
@@ -26,13 +29,21 @@ from .utils import ical_to_datetime, validate_rrule
 logger = setup_logging()
 
 
+def _event_has_attendees(caldav_event) -> bool:
+    """Check whether a CalDAV event's raw iCalendar data contains attendees."""
+    ical = iCalendar.from_ical(caldav_event.data)
+    return any(
+        component.name == "VEVENT" and bool(component.get("attendee")) for component in ical.walk()
+    )
+
+
 class EventManager:
     """Manage calendar events"""
 
     def __init__(self, calendar_manager: CalendarManager):
         self.calendars = calendar_manager
 
-    def _get_default_account(self) -> Optional[str]:
+    def _get_default_account(self) -> str | None:
         try:
             return self.calendars.accounts.config.config.default_account
         except Exception:
@@ -44,18 +55,20 @@ class EventManager:
         summary: str,
         start: datetime,
         end: datetime,
-        description: Optional[str] = None,
-        location: Optional[str] = None,
+        description: str | None = None,
+        location: str | None = None,
         all_day: bool = False,
-        attendees: Optional[List[Dict[str, Any]]] = None,
-        alarm_minutes: Optional[int] = None,
-        recurrence_rule: Optional[str] = None,
-        related_to: Optional[List[str]] = None,
-        account_alias: Optional[str] = None,
-        request_id: Optional[str] = None,
-    ) -> Optional[Event]:
+        attendees: list[dict[str, Any]] | None = None,
+        alarm_minutes: int | None = None,
+        recurrence_rule: str | None = None,
+        related_to: list[str] | None = None,
+        account_alias: str | None = None,
+        request_id: str | None = None,
+    ) -> Event | None:
         """Create a new event - raises exceptions on failure"""
         request_id = request_id or str(uuid.uuid4())
+
+        enforce_no_send(bool(attendees))
 
         calendar = self.calendars.get_calendar(calendar_uid, account_alias, request_id=request_id)
         if not calendar:
@@ -189,9 +202,9 @@ class EventManager:
         calendar_uid: str,
         start_date: datetime,
         end_date: datetime,
-        account_alias: Optional[str] = None,
-        request_id: Optional[str] = None,
-    ) -> List[Event]:
+        account_alias: str | None = None,
+        request_id: str | None = None,
+    ) -> list[Event]:
         """Get events within a date range - raises exceptions on failure"""
         request_id = request_id or str(uuid.uuid4())
 
@@ -215,8 +228,8 @@ class EventManager:
         return events
 
     def _parse_caldav_event(
-        self, caldav_event: CalDAVEvent, calendar_uid: str, account_alias: Optional[str]
-    ) -> Optional[Event]:
+        self, caldav_event: CalDAVEvent, calendar_uid: str, account_alias: str | None
+    ) -> Event | None:
         """Parse CalDAV event to Event model"""
         try:
             # Parse iCalendar data
@@ -234,21 +247,25 @@ class EventManager:
                     # Detect all-day events
                     # Check if values were DATE (not DATE-TIME) or midnight-to-midnight
                     is_all_day = False
-                    if dtstart and dtend:
-                        # Check if values are DATE type (no time component)
-                        if hasattr(dtstart, "dt") and not hasattr(dtstart.dt, "hour"):
-                            is_all_day = True
-                        # Also check for midnight-to-midnight pattern
-                        elif (
-                            start_dt.hour == 0
-                            and start_dt.minute == 0
-                            and start_dt.second == 0
-                            and end_dt.hour == 0
-                            and end_dt.minute == 0
-                            and end_dt.second == 0
-                            and (end_dt - start_dt).days >= 1
-                        ):
-                            is_all_day = True
+                    if (
+                        dtstart
+                        and dtend
+                        and (
+                            # Check if values are DATE type (no time component)
+                            hasattr(dtstart, "dt")
+                            and not hasattr(dtstart.dt, "hour")
+                            or (
+                                start_dt.hour == 0
+                                and start_dt.minute == 0
+                                and start_dt.second == 0
+                                and end_dt.hour == 0
+                                and end_dt.minute == 0
+                                and end_dt.second == 0
+                                and (end_dt - start_dt).days >= 1
+                            )
+                        )
+                    ):
+                        is_all_day = True
 
                     # Parse basic event data
                     event = Event(
@@ -307,8 +324,8 @@ class EventManager:
         self,
         calendar_uid: str,
         event_uid: str,
-        account_alias: Optional[str] = None,
-        request_id: Optional[str] = None,
+        account_alias: str | None = None,
+        request_id: str | None = None,
     ) -> bool:
         """Delete an event by UID - raises exceptions on failure"""
         request_id = request_id or str(uuid.uuid4())
@@ -320,6 +337,7 @@ class EventManager:
         try:
             # Use utility function to find event with automatic fallback
             event = get_item_with_fallback(calendar, event_uid, "event", request_id=request_id)
+            enforce_no_send(_event_has_attendees(event))
             event.delete()
             logger.info(
                 f"Deleted event '{event_uid}'",
@@ -332,6 +350,8 @@ class EventManager:
 
         except EventNotFoundError:
             raise  # Re-raise our own exception
+        except AccessDeniedError:
+            raise
         except caldav.lib.error.AuthorizationError as e:
             logger.error(
                 f"Authorization error deleting event '{event_uid}': {e}",
@@ -349,18 +369,18 @@ class EventManager:
         self,
         calendar_uid: str,
         event_uid: str,
-        summary: Optional[str] = None,
-        description: Optional[str] = None,
-        start: Optional[datetime] = None,
-        end: Optional[datetime] = None,
-        location: Optional[str] = None,
-        all_day: Optional[bool] = None,
-        attendees: Optional[List[Dict[str, Any]]] = None,
-        alarm_minutes: Optional[int] = None,
-        recurrence_rule: Optional[str] = None,
-        account_alias: Optional[str] = None,
-        request_id: Optional[str] = None,
-    ) -> Optional[Event]:
+        summary: str | None = None,
+        description: str | None = None,
+        start: datetime | None = None,
+        end: datetime | None = None,
+        location: str | None = None,
+        all_day: bool | None = None,
+        attendees: list[dict[str, Any]] | None = None,
+        alarm_minutes: int | None = None,
+        recurrence_rule: str | None = None,
+        account_alias: str | None = None,
+        request_id: str | None = None,
+    ) -> Event | None:
         """Update an existing event - raises exceptions on failure
 
         Only provided fields will be updated. Other fields remain unchanged.
@@ -394,6 +414,8 @@ class EventManager:
                     "Could not parse existing event data",
                     request_id=request_id,
                 )
+
+            enforce_no_send(attendees is not None or "attendee" in existing_event)
 
             # Validate RRULE if provided
             if recurrence_rule is not None:
@@ -492,11 +514,13 @@ class EventManager:
             raise
         except EventCreationError:
             raise
+        except AccessDeniedError:
+            raise
         except Exception as e:
             logger.error(
                 f"Error updating event '{event_uid}': {e}",
                 extra={"request_id": request_id},
             )
             raise EventCreationError(
-                event_uid, f"Failed to update event: {str(e)}", request_id=request_id
+                event_uid, f"Failed to update event: {e!s}", request_id=request_id
             )

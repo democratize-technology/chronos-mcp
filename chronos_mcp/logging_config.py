@@ -6,7 +6,7 @@ import logging
 import sys
 
 
-def setup_logging():
+def setup_logging() -> logging.Logger:
     """Configure logging to stderr for all Chronos modules"""
     # Only configure if not already configured
     if not logging.getLogger().handlers:

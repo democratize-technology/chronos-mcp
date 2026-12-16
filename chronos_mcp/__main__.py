@@ -3,7 +3,7 @@
 Main entry point for Chronos MCP
 """
 
-from .server import mcp
+from .server import main
 
 if __name__ == "__main__":
-    mcp.run()
+    main()
