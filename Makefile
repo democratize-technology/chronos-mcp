@@ -35,6 +35,9 @@ test:
 test-unit:
 	pytest tests/unit/ -v
 
+test-smoke:
+	pytest tests/smoke -m smoke --no-cov
+
 coverage:
 	pytest tests/ --cov=chronos_mcp --cov-report=term-missing --cov-report=html --cov-report=xml
 	@echo "Coverage report generated in htmlcov/index.html"

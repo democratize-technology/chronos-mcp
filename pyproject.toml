@@ -53,6 +53,7 @@ dev = [
     "types-python-dateutil",
     "types-icalendar",
     "mypy>=1.0.0",
+    "radicale>=3.0",
 ]
 secure = [
     "keyring>=24.0.0",
