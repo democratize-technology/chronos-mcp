@@ -24,9 +24,7 @@ def handle_tool_errors(func):
             return await func(*args, **kwargs)
         except ChronosError as e:
             e.request_id = request_id
-            logger.error(
-                f"Request {request_id} failed: {ErrorSanitizer.sanitize_message(str(e))}"
-            )
+            logger.error(f"Request {request_id} failed: {ErrorSanitizer.sanitize_message(str(e))}")
             return {
                 "success": False,
                 "error": ErrorSanitizer.sanitize_message(str(e)),
@@ -48,12 +46,12 @@ def handle_tool_errors(func):
     return wrapper
 
 
-def create_success_response(message: str, request_id: str, **kwargs) -> Dict[str, Any]:
+def create_success_response(message: str, request_id: str | None, **kwargs) -> Dict[str, Any]:
     """Create a standardized success response"""
     response = {
         "success": True,
         "message": message,
-        "request_id": request_id,
+        "request_id": request_id or "",
     }
     response.update(kwargs)
     return response

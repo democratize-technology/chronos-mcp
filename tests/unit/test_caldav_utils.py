@@ -5,9 +5,13 @@ Tests the get_item_with_fallback utility function that eliminates
 8x code duplication across events, tasks, and journals managers.
 """
 
+from unittest.mock import Mock
+
 import pytest
-from unittest.mock import Mock, MagicMock
-from icalendar import Calendar as iCalendar, Event as iEvent, Todo as iTodo, Journal as iJournal
+from icalendar import Calendar as iCalendar
+from icalendar import Event as iEvent
+from icalendar import Journal as iJournal
+from icalendar import Todo as iTodo
 
 from chronos_mcp.caldav_utils import get_item_with_fallback
 
@@ -115,7 +119,7 @@ class TestGetItemWithFallback:
 
         assert result == mock_task_item
         mock_calendar.event_by_uid.assert_called_once()
-        mock_calendar.todos.assert_called_once()
+        mock_calendar.todos.assert_called_once_with(include_completed=True)
 
     def test_journal_method2_fallback(self, mock_calendar, mock_journal_item):
         """Test journal found using fallback search (Method 2)"""

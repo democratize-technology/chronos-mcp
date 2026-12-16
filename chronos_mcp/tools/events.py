@@ -4,7 +4,7 @@ Event management tools for Chronos MCP
 
 import json
 import uuid
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Any, Dict, List, Optional, Union
 
 from pydantic import Field
@@ -23,12 +23,11 @@ from ..logging_config import setup_logging
 from ..rrule import RRuleValidator
 from ..utils import parse_datetime
 from ..validation import InputValidator
-from .base import create_success_response, handle_tool_errors
 
 logger = setup_logging()
 
 # Module-level managers dictionary for dependency injection
-_managers = {}
+_managers: Dict[str, Any] = {}
 
 
 # Event tool functions - defined as standalone functions for importability
@@ -51,9 +50,7 @@ async def create_event(
         None,
         description="JSON string of attendees list [{email, name, role, status, rsvp}]",
     ),
-    related_to: Optional[List[str]] = Field(
-        None, description="List of related component UIDs"
-    ),
+    related_to: Optional[List[str]] = Field(None, description="List of related component UIDs"),
     timezone: Optional[str] = Field(
         None,
         description="IANA timezone name (e.g. 'Europe/Prague') or a fixed UTC "
@@ -67,13 +64,9 @@ async def create_event(
     try:
         # Validate and sanitize text inputs
         try:
-            summary = InputValidator.validate_text_field(
-                summary, "summary", required=True
-            )
+            summary = InputValidator.validate_text_field(summary, "summary", required=True)
             if description:
-                description = InputValidator.validate_text_field(
-                    description, "description"
-                )
+                description = InputValidator.validate_text_field(description, "description")
             if location:
                 location = InputValidator.validate_text_field(location, "location")
         except ValidationError as e:
@@ -399,18 +392,10 @@ async def update_event(
     end: Optional[str] = Field(None, description="Event end time (ISO format)"),
     description: Optional[str] = Field(None, description="Event description"),
     location: Optional[str] = Field(None, description="Event location"),
-    all_day: Optional[bool] = Field(
-        None, description="Whether this is an all-day event"
-    ),
-    alarm_minutes: Optional[str] = Field(
-        None, description="Reminder minutes before event"
-    ),
-    recurrence_rule: Optional[str] = Field(
-        None, description="RRULE for recurring events"
-    ),
-    attendees_json: Optional[str] = Field(
-        None, description="JSON string of attendees list"
-    ),
+    all_day: Optional[bool] = Field(None, description="Whether this is an all-day event"),
+    alarm_minutes: Optional[str] = Field(None, description="Reminder minutes before event"),
+    recurrence_rule: Optional[str] = Field(None, description="RRULE for recurring events"),
+    attendees_json: Optional[str] = Field(None, description="JSON string of attendees list"),
     timezone: Optional[str] = Field(
         None,
         description="IANA timezone name (e.g. 'Europe/Prague') or a fixed UTC "
@@ -450,9 +435,7 @@ async def update_event(
             "event": {
                 "uid": updated_event.uid,
                 "summary": updated_event.summary,
-                "start": (
-                    updated_event.start.isoformat() if updated_event.start else None
-                ),
+                "start": (updated_event.start.isoformat() if updated_event.start else None),
                 "end": updated_event.end.isoformat() if updated_event.end else None,
             },
             "message": f'Event "{event_uid}" updated successfully',
@@ -472,18 +455,12 @@ async def create_recurring_event(
     calendar_uid: str = Field(..., description="Calendar UID"),
     summary: str = Field(..., description="Event title/summary"),
     start: str = Field(..., description="Event start time (ISO format)"),
-    duration_minutes: Union[int, str] = Field(
-        ..., description="Event duration in minutes"
-    ),
+    duration_minutes: Union[int, str] = Field(..., description="Event duration in minutes"),
     recurrence_rule: str = Field(..., description="RRULE for recurring events"),
     description: Optional[str] = Field(None, description="Event description"),
     location: Optional[str] = Field(None, description="Event location"),
-    alarm_minutes: Optional[str] = Field(
-        None, description="Reminder minutes before event"
-    ),
-    attendees_json: Optional[str] = Field(
-        None, description="JSON string of attendees list"
-    ),
+    alarm_minutes: Optional[str] = Field(None, description="Reminder minutes before event"),
+    attendees_json: Optional[str] = Field(None, description="JSON string of attendees list"),
     timezone: Optional[str] = Field(
         None,
         description="IANA timezone name (e.g. 'Europe/Prague') or a fixed UTC "
@@ -592,7 +569,7 @@ async def search_events(
         start_dt = parse_datetime(date_start) if date_start else None
         end_dt = parse_datetime(date_end) if date_end else None
 
-        # Mock search implementation for now (since the original EventManager.search_events may not exist)
+        # Mock search implementation (since original EventManager.search_events may not exist)
         # This simulates the behavior expected by tests
         try:
             if calendar_uid:
@@ -606,6 +583,15 @@ async def search_events(
             else:
                 # Search all calendars
                 calendar_manager = _managers.get("calendar_manager")
+                if calendar_manager is None:
+                    return {
+                        "success": True,
+                        "matches": [],
+                        "total": 0,
+                        "truncated": False,
+                        "query": query,
+                        "request_id": request_id,
+                    }
                 calendars = calendar_manager.list_calendars(account)
                 events = []
                 for cal in calendars:
@@ -661,9 +647,9 @@ async def search_events(
                 "request_id": request_id,
             }
 
-        except Exception as e:
+        except Exception:
             return {
-                "success": True,  # Tests expect success=True even with errors in some calendars
+                "success": True,  # Tests expect success=True even with errors
                 "matches": [],
                 "total": 0,
                 "truncated": False,
@@ -697,12 +683,12 @@ def register_event_tools(mcp, managers):
 
 # Add .fn attribute to each function for backwards compatibility with tests
 # This mimics the behavior of FastMCP decorated functions
-create_event.fn = create_event
-get_events_range.fn = get_events_range
-delete_event.fn = delete_event
-update_event.fn = update_event
-create_recurring_event.fn = create_recurring_event
-search_events.fn = search_events
+create_event.fn = create_event  # type: ignore[attr-defined]
+get_events_range.fn = get_events_range  # type: ignore[attr-defined]
+delete_event.fn = delete_event  # type: ignore[attr-defined]
+update_event.fn = update_event  # type: ignore[attr-defined]
+create_recurring_event.fn = create_recurring_event  # type: ignore[attr-defined]
+search_events.fn = search_events  # type: ignore[attr-defined]
 
 
 # Export all tools for backwards compatibility

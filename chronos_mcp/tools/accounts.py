@@ -6,17 +6,13 @@ from typing import Any, Dict, Optional
 
 from pydantic import Field
 
-from ..exceptions import (
-    AccountAlreadyExistsError,
-    AccountNotFoundError,
-    ValidationError,
-)
-from ..models import Account
+from ..exceptions import AccountNotFoundError
+from ..models import Account, AccountStatus
 from ..validation import InputValidator
 from .base import create_success_response, handle_tool_errors
 
 # Module-level managers dictionary for dependency injection
-_managers = {}
+_managers: Dict[str, Any] = {}
 
 
 # Account tool functions - defined as standalone functions for importability
@@ -26,14 +22,12 @@ async def add_account(
     url: str = Field(..., description="CalDAV server URL"),
     username: str = Field(..., description="Username for authentication"),
     password: str = Field(..., description="Password for authentication"),
-    display_name: Optional[str] = Field(
-        None, description="Display name for the account"
-    ),
+    display_name: Optional[str] = Field(None, description="Display name for the account"),
     allow_local: bool = Field(
         False,
         description="Allow localhost/private IPs (WARNING: only for development/testing)",
     ),
-    request_id: str = None,
+    request_id: str | None = None,
 ) -> Dict[str, Any]:
     """Add a new CalDAV account to Chronos
 
@@ -43,29 +37,25 @@ async def add_account(
     """
     # Validate inputs before creating account
     # SSRF protection is enabled by default (allow_private_ips defaults to False)
-    url = InputValidator.validate_url(
-        url, allow_private_ips=allow_local, field_name="url"
-    )
+    url = InputValidator.validate_url(url, allow_private_ips=allow_local, field_name="url")
 
     alias = InputValidator.validate_text_field(alias, "alias", required=True)
     username = InputValidator.validate_text_field(username, "username", required=True)
     password = InputValidator.validate_text_field(password, "password", required=True)
-    display_name = InputValidator.validate_text_field(
-        display_name or alias, "display_name"
-    )
+    display_name = InputValidator.validate_text_field(display_name or alias, "display_name")
 
     account = Account(
         alias=alias,
-        url=url,
+        url=url,  # type: ignore[arg-type]
         username=username,
         password=password,
         display_name=display_name or alias,
+        status=AccountStatus.UNKNOWN,
+        last_sync=None,
     )
     _managers["config_manager"].add_account(account)
 
-    test_result = _managers["account_manager"].test_account(
-        alias, request_id=request_id
-    )
+    test_result = _managers["account_manager"].test_account(alias, request_id=request_id)
 
     return create_success_response(
         message=f"Account '{alias}' added successfully",
@@ -87,8 +77,7 @@ async def list_accounts() -> Dict[str, Any]:
                 "url": str(acc.url),
                 "display_name": acc.display_name,
                 "status": acc.status,
-                "is_default": alias
-                == _managers["config_manager"].config.default_account,
+                "is_default": alias == _managers["config_manager"].config.default_account,
             }
             for alias, acc in accounts.items()
         ],
@@ -99,7 +88,7 @@ async def list_accounts() -> Dict[str, Any]:
 @handle_tool_errors
 async def remove_account(
     alias: str = Field(..., description="Account alias to remove"),
-    request_id: str = None,
+    request_id: str | None = None,
 ) -> Dict[str, Any]:
     """Remove a CalDAV account from Chronos"""
     if not _managers["config_manager"].get_account(alias):
@@ -135,10 +124,10 @@ def register_account_tools(mcp, managers):
 
 
 # Add .fn attribute to each function for backwards compatibility with tests
-add_account.fn = add_account
-list_accounts.fn = list_accounts
-remove_account.fn = remove_account
-test_account.fn = test_account
+add_account.fn = add_account  # type: ignore[attr-defined]
+list_accounts.fn = list_accounts  # type: ignore[attr-defined]
+remove_account.fn = remove_account  # type: ignore[attr-defined]
+test_account.fn = test_account  # type: ignore[attr-defined]
 
 
 # Export all tools for backwards compatibility

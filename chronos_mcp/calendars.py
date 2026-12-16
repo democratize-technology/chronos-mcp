@@ -5,7 +5,7 @@ Calendar operations for Chronos MCP
 import uuid
 from typing import List, Optional
 
-import caldav
+import caldav  # type: ignore[import-untyped,import-not-found]
 from caldav import Calendar as CalDAVCalendar
 
 from .accounts import AccountManager
@@ -37,9 +37,7 @@ class CalendarManager:
         principal = self.accounts.get_principal(account_alias)
         if not principal:
             raise AccountNotFoundError(
-                account_alias
-                or self.accounts.config.config.default_account
-                or "default",
+                account_alias or self.accounts.config.config.default_account or "default",
                 request_id=request_id,
             )
 
@@ -57,7 +55,8 @@ class CalendarManager:
                     description=None,  # Will need to fetch from properties
                     color=None,  # Will need to fetch from properties
                     account_alias=account_alias
-                    or self.accounts.config.config.default_account,
+                    or self.accounts.config.config.default_account
+                    or "",
                     url=str(cal.url),
                     read_only=False,  # Will need to check permissions
                 )
@@ -82,9 +81,7 @@ class CalendarManager:
         principal = self.accounts.get_principal(account_alias)
         if not principal:
             raise AccountNotFoundError(
-                account_alias
-                or self.accounts.config.config.default_account
-                or "default",
+                account_alias or self.accounts.config.config.default_account or "default",
                 request_id=request_id,
             )
 
@@ -100,8 +97,7 @@ class CalendarManager:
                 name=name,
                 description=description,
                 color=color,
-                account_alias=account_alias
-                or self.accounts.config.config.default_account,
+                account_alias=account_alias or self.accounts.config.config.default_account or "",
                 url=str(cal.url),
                 read_only=False,
             )
@@ -111,9 +107,7 @@ class CalendarManager:
                 f"Authorization error creating calendar '{name}': {e}",
                 extra={"request_id": request_id},
             )
-            raise CalendarCreationError(
-                name, "Authorization failed", request_id=request_id
-            )
+            raise CalendarCreationError(name, "Authorization failed", request_id=request_id)
         except Exception as e:
             logger.error(
                 f"Error creating calendar '{name}': {e}",
@@ -133,9 +127,7 @@ class CalendarManager:
         principal = self.accounts.get_principal(account_alias)
         if not principal:
             raise AccountNotFoundError(
-                account_alias
-                or self.accounts.config.config.default_account
-                or "default",
+                account_alias or self.accounts.config.config.default_account or "default",
                 request_id=request_id,
             )
 
@@ -156,9 +148,7 @@ class CalendarManager:
                     return True
 
             # Calendar not found
-            raise CalendarNotFoundError(
-                calendar_uid, account_alias, request_id=request_id
-            )
+            raise CalendarNotFoundError(calendar_uid, account_alias, request_id=request_id)
 
         except CalendarNotFoundError:
             raise  # Re-raise our own exception
@@ -167,9 +157,7 @@ class CalendarManager:
                 f"Authorization error deleting calendar '{calendar_uid}': {e}",
                 extra={"request_id": request_id},
             )
-            raise CalendarDeletionError(
-                calendar_uid, "Authorization failed", request_id=request_id
-            )
+            raise CalendarDeletionError(calendar_uid, "Authorization failed", request_id=request_id)
         except Exception as e:
             logger.error(
                 f"Error deleting calendar '{calendar_uid}': {e}",

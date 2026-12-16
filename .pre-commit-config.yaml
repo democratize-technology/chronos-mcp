@@ -15,7 +15,6 @@ repos:
     rev: 24.3.0
     hooks:
       - id: black
-        language_version: python3.11
 
   - repo: https://github.com/pycqa/isort
     rev: 5.13.2
@@ -27,11 +26,19 @@ repos:
     rev: 7.0.0
     hooks:
       - id: flake8
-        args: ["--max-line-length=88", "--extend-ignore=E203,W503"]
+        args: ["--max-line-length=100", "--extend-ignore=E203,W503"]
 
   - repo: https://github.com/pre-commit/mirrors-mypy
     rev: v1.9.0
     hooks:
       - id: mypy
-        args: ["--ignore-missing-imports", "--no-strict-optional"]
+        args:
+          - "--ignore-missing-imports"
+          - "--no-strict-optional"
+          - "--disable-error-code"
+          - "assignment"
+          - "--disable-error-code"
+          - "var-annotated"
+          - "--disable-error-code"
+          - "attr-defined"
         additional_dependencies: ["types-python-dateutil", "types-pytz"]

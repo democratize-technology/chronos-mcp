@@ -12,7 +12,6 @@ from ..exceptions import (
     ChronosError,
     ErrorSanitizer,
     EventCreationError,
-    EventNotFoundError,
     ValidationError,
 )
 from ..logging_config import setup_logging
@@ -24,7 +23,7 @@ from .base import create_success_response, handle_tool_errors
 logger = setup_logging()
 
 # Module-level managers dictionary for dependency injection
-_managers = {}
+_managers: Dict[str, Any] = {}
 
 
 # Task tool functions - defined as standalone functions for importability
@@ -40,9 +39,7 @@ async def create_task(
         "NEEDS-ACTION",
         description="Task status (NEEDS-ACTION, IN-PROCESS, COMPLETED, CANCELLED)",
     ),
-    related_to: Optional[List[str]] = Field(
-        None, description="List of related component UIDs"
-    ),
+    related_to: Optional[List[str]] = Field(None, description="List of related component UIDs"),
     account: Optional[str] = Field(None, description="Account alias"),
 ) -> Dict[str, Any]:
     """Create a new task"""
@@ -63,13 +60,9 @@ async def create_task(
     try:
         # Validate and sanitize text inputs
         try:
-            summary = InputValidator.validate_text_field(
-                summary, "summary", required=True
-            )
+            summary = InputValidator.validate_text_field(summary, "summary", required=True)
             if description:
-                description = InputValidator.validate_text_field(
-                    description, "description"
-                )
+                description = InputValidator.validate_text_field(description, "description")
         except ValidationError as e:
             return {
                 "success": False,
@@ -98,7 +91,10 @@ async def create_task(
         except ValueError:
             return {
                 "success": False,
-                "error": f"Invalid status: {status}. Must be one of: NEEDS-ACTION, IN-PROCESS, COMPLETED, CANCELLED",
+                "error": (
+                    f"Invalid status: {status}. "
+                    "Must be one of: NEEDS-ACTION, IN-PROCESS, COMPLETED, CANCELLED"
+                ),
                 "error_code": "VALIDATION_ERROR",
                 "request_id": request_id,
             }
@@ -194,7 +190,10 @@ async def list_tasks(
             except ValueError:
                 return {
                     "success": False,
-                    "error": f"Invalid status filter: {status_filter}. Must be one of: NEEDS-ACTION, IN-PROCESS, COMPLETED, CANCELLED",
+                    "error": (
+                        f"Invalid status filter: {status_filter}. "
+                        "Must be one of: NEEDS-ACTION, IN-PROCESS, COMPLETED, CANCELLED"
+                    ),
                     "error_code": "VALIDATION_ERROR",
                     "request_id": request_id,
                 }
@@ -285,7 +284,7 @@ async def update_task(
         None, description="Completion percentage (0-100)"
     ),
     account: Optional[str] = Field(None, description="Account alias"),
-    request_id: str = None,
+    request_id: str | None = None,
 ) -> Dict[str, Any]:
     """Update an existing task. Only provided fields will be updated."""
     # Handle type conversion for parameters that might come as strings from MCP
@@ -302,7 +301,8 @@ async def update_task(
             percent_complete = int(percent_complete)
         except (ValueError, TypeError):
             raise ValidationError(
-                f"Invalid percent_complete value: {percent_complete}. Must be an integer between 0 and 100"
+                f"Invalid percent_complete value: {percent_complete}. "
+                "Must be an integer between 0 and 100"
             )
 
     # Validate and parse inputs
@@ -327,7 +327,8 @@ async def update_task(
             status_enum = TaskStatus(status)
         except ValueError:
             raise ValidationError(
-                f"Invalid status: {status}. Must be one of: NEEDS-ACTION, IN-PROCESS, COMPLETED, CANCELLED"
+                f"Invalid status: {status}. "
+                "Must be one of: NEEDS-ACTION, IN-PROCESS, COMPLETED, CANCELLED"
             )
 
     # Validate percent_complete
@@ -368,7 +369,7 @@ async def delete_task(
     calendar_uid: str = Field(..., description="Calendar UID"),
     task_uid: str = Field(..., description="Task UID to delete"),
     account: Optional[str] = Field(None, description="Account alias"),
-    request_id: str = None,
+    request_id: str | None = None,
 ) -> Dict[str, Any]:
     """Delete a task"""
     _managers["task_manager"].delete_task(
@@ -398,10 +399,10 @@ def register_task_tools(mcp, managers):
 
 
 # Add .fn attribute to each function for backwards compatibility with tests
-create_task.fn = create_task
-list_tasks.fn = list_tasks
-update_task.fn = update_task
-delete_task.fn = delete_task
+create_task.fn = create_task  # type: ignore[attr-defined]
+list_tasks.fn = list_tasks  # type: ignore[attr-defined]
+update_task.fn = update_task  # type: ignore[attr-defined]
+delete_task.fn = delete_task  # type: ignore[attr-defined]
 
 
 # Export all tools for backwards compatibility

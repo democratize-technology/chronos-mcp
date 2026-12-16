@@ -2,4 +2,4 @@
 Chronos MCP - Advanced CalDAV Management Server
 """
 
-__version__ = "0.1.2"
+__version__ = "2.1.0"

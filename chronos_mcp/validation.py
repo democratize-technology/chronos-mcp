@@ -20,7 +20,7 @@ import re
 import socket
 import unicodedata
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 from urllib.parse import urlparse
 
 from .exceptions import ValidationError
@@ -65,11 +65,9 @@ class InputValidator:
 
     PATTERNS = {
         "uid": re.compile(r"^[a-zA-Z0-9\-_.@]+$"),
-        "email": re.compile(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"),
-        "url": re.compile(
-            r"^https://(?:[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,}|[a-zA-Z0-9-]+|localhost|(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?))(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?(?:/[^\s]*)?$"
-        ),
         "color": re.compile(r"^#[0-9A-Fa-f]{6}$"),
+        # Simple URL pattern for backward compatibility (deprecated - use validate_url instead)
+        "url": re.compile(r"^https://", re.IGNORECASE),
     }
 
     # ReDoS-safe patterns with simplified regex and input length limits
@@ -86,9 +84,7 @@ class InputValidator:
         # Event handlers (simplified, non-greedy)
         re.compile(r"\bon\w+\s*=", re.IGNORECASE),
         # Dangerous HTML elements (simplified)
-        re.compile(
-            r"<(?:iframe|frame|object|embed|applet|form|meta|link)\b", re.IGNORECASE
-        ),
+        re.compile(r"<(?:iframe|frame|object|embed|applet|form|meta|link)\b", re.IGNORECASE),
         # Expression and eval patterns (simplified)
         re.compile(r"\bexpression\s*\(", re.IGNORECASE),
         re.compile(r"\beval\s*\(", re.IGNORECASE),
@@ -110,7 +106,7 @@ class InputValidator:
     @classmethod
     def validate_event(cls, event_data: Dict[str, Any]) -> Dict[str, Any]:
         """Validate and sanitize event data."""
-        sanitized = {}
+        sanitized: Dict[str, Any] = {}
 
         if not event_data.get("summary"):
             raise ValidationError("Event summary is required")
@@ -129,9 +125,7 @@ class InputValidator:
             )
 
         if "location" in event_data:
-            sanitized["location"] = cls.validate_text_field(
-                event_data["location"], "location"
-            )
+            sanitized["location"] = cls.validate_text_field(event_data["location"], "location")
 
         sanitized["dtstart"] = cls.validate_datetime(event_data["dtstart"], "dtstart")
         sanitized["dtend"] = cls.validate_datetime(event_data["dtend"], "dtend")
@@ -146,9 +140,7 @@ class InputValidator:
             sanitized["attendees"] = cls.validate_attendees(event_data["attendees"])
 
         if "recurrence_rule" in event_data:
-            sanitized["recurrence_rule"] = cls.validate_rrule(
-                event_data["recurrence_rule"]
-            )
+            sanitized["recurrence_rule"] = cls.validate_rrule(event_data["recurrence_rule"])
 
         return sanitized
 
@@ -180,9 +172,7 @@ class InputValidator:
         return test_value
 
     @classmethod
-    def validate_text_field(
-        cls, value: str, field_name: str, required: bool = False
-    ) -> str:
+    def validate_text_field(cls, value: str, field_name: str, required: bool = False) -> str:
         """Validate and sanitize text fields."""
         if not value and required:
             raise ValidationError(f"{field_name} is required")
@@ -195,14 +185,13 @@ class InputValidator:
         # Pre-filter: Reject extremely long inputs before regex validation
         if len(value) > cls.MAX_VALIDATION_LENGTH:
             raise ValidationError(
-                f"{field_name} exceeds maximum validation length of {cls.MAX_VALIDATION_LENGTH} characters"
+                f"{field_name} exceeds maximum validation length of "
+                f"{cls.MAX_VALIDATION_LENGTH} characters"
             )
 
         max_length = cls.MAX_LENGTHS.get(field_name, 1000)
         if len(value) > max_length:
-            raise ValidationError(
-                f"{field_name} exceeds maximum length of {max_length} characters"
-            )
+            raise ValidationError(f"{field_name} exceeds maximum length of {max_length} characters")
 
         # Normalize Unicode
         value = unicodedata.normalize("NFKC", value)
@@ -213,15 +202,11 @@ class InputValidator:
         for test_val in test_values:
             # Additional length check after decoding
             if len(test_val) > cls.MAX_VALIDATION_LENGTH:
-                raise ValidationError(
-                    f"{field_name} contains excessively long decoded content"
-                )
+                raise ValidationError(f"{field_name} contains excessively long decoded content")
 
             for pattern in cls.DANGEROUS_PATTERNS:
                 if pattern.search(test_val):
-                    raise ValidationError(
-                        f"{field_name} contains potentially dangerous content"
-                    )
+                    raise ValidationError(f"{field_name} contains potentially dangerous content")
 
         # NOTE: HTML escaping removed - should happen at display layer, not storage
         # CalDAV expects unescaped data
@@ -250,9 +235,7 @@ class InputValidator:
             raise ValidationError("UID cannot be empty")
 
         if len(uid) > cls.MAX_LENGTHS["uid"]:
-            raise ValidationError(
-                f"UID exceeds maximum length of {cls.MAX_LENGTHS['uid']}"
-            )
+            raise ValidationError(f"UID exceeds maximum length of {cls.MAX_LENGTHS['uid']}")
 
         if not cls.PATTERNS["uid"].match(uid):
             raise ValidationError(
@@ -264,21 +247,22 @@ class InputValidator:
 
     @classmethod
     def validate_email(cls, email: str) -> str:
-        """Validate email address."""
+        """Validate email address using email-validator library."""
+        from email_validator import validate_email as ev
+
         email = email.strip().lower()
 
         if len(email) > cls.MAX_LENGTHS["attendee_email"]:
             raise ValidationError("Email address too long")
 
-        if not cls.PATTERNS["email"].match(email):
+        try:
+            validated = ev(email, check_deliverability=False)
+            return validated.normalized
+        except Exception:
             raise ValidationError(f"Invalid email address format: {email}")
 
-        return email
-
     @classmethod
-    def validate_attendees(
-        cls, attendees: List[Dict[str, Any]]
-    ) -> List[Dict[str, Any]]:
+    def validate_attendees(cls, attendees: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """Validate attendee list."""
         if not isinstance(attendees, list):
             raise ValidationError("Attendees must be a list")
@@ -310,9 +294,7 @@ class InputValidator:
                             "NON-PARTICIPANT",
                         ]
                         if attendee[field] not in valid_roles:
-                            raise ValidationError(
-                                f"Invalid attendee role: {attendee[field]}"
-                            )
+                            raise ValidationError(f"Invalid attendee role: {attendee[field]}")
                     validated_attendee[field] = attendee[field]
 
             validated.append(validated_attendee)
@@ -321,9 +303,19 @@ class InputValidator:
 
     @classmethod
     def validate_rrule(cls, rrule: str) -> str:
-        """Validate recurrence rule."""
+        """Validate recurrence rule.
+
+        Security sanitization (strip, uppercase, length check) followed
+        by basic format validation. Full safety validation (COUNT/UNTIL)
+        happens at the business logic layer via RRuleValidator.
+        """
+        # Security: sanitize input
         rrule = rrule.strip().upper()
 
+        if len(rrule) > 500:
+            raise ValidationError("RRULE too complex (exceeds 500 characters)")
+
+        # Basic format validation
         if not rrule.startswith("FREQ="):
             raise ValidationError("RRULE must start with FREQ=")
 
@@ -332,15 +324,12 @@ class InputValidator:
         if not freq_match or freq_match.group(1) not in valid_freqs:
             raise ValidationError(f"Invalid frequency. Must be one of: {valid_freqs}")
 
-        if len(rrule) > 500:
-            raise ValidationError("RRULE too complex (exceeds 500 characters)")
-
         return rrule
 
     @classmethod
     def validate_task(cls, task_data: Dict[str, Any]) -> Dict[str, Any]:
         """Validate and sanitize task data."""
-        sanitized = {}
+        sanitized: Dict[str, Any] = {}
 
         if not task_data.get("summary"):
             raise ValidationError("Task summary is required")
@@ -363,10 +352,7 @@ class InputValidator:
         if "status" in task_data and task_data["status"] is not None:
             sanitized["status"] = cls.validate_task_status(task_data["status"])
 
-        if (
-            "percent_complete" in task_data
-            and task_data["percent_complete"] is not None
-        ):
+        if "percent_complete" in task_data and task_data["percent_complete"] is not None:
             sanitized["percent_complete"] = cls.validate_percent_complete(
                 task_data["percent_complete"]
             )
@@ -382,7 +368,7 @@ class InputValidator:
     @classmethod
     def validate_journal(cls, journal_data: Dict[str, Any]) -> Dict[str, Any]:
         """Validate and sanitize journal data."""
-        sanitized = {}
+        sanitized: Dict[str, Any] = {}
 
         if not journal_data.get("summary"):
             raise ValidationError("Journal summary is required")
@@ -397,22 +383,16 @@ class InputValidator:
             )
 
         if "dtstart" in journal_data and journal_data["dtstart"] is not None:
-            sanitized["dtstart"] = cls.validate_datetime(
-                journal_data["dtstart"], "dtstart"
-            )
+            sanitized["dtstart"] = cls.validate_datetime(journal_data["dtstart"], "dtstart")
 
         if "categories" in journal_data:
-            sanitized["categories"] = cls.validate_categories(
-                journal_data["categories"]
-            )
+            sanitized["categories"] = cls.validate_categories(journal_data["categories"])
 
         if "uid" in journal_data:
             sanitized["uid"] = cls.validate_uid(journal_data["uid"])
 
         if "related_to" in journal_data:
-            sanitized["related_to"] = cls.validate_related_to(
-                journal_data["related_to"]
-            )
+            sanitized["related_to"] = cls.validate_related_to(journal_data["related_to"])
 
         return sanitized
 
@@ -439,9 +419,7 @@ class InputValidator:
             return TaskStatus(str(status))
         except ValueError:
             valid_statuses = [s.value for s in TaskStatus]
-            raise ValidationError(
-                f"Invalid task status. Must be one of: {valid_statuses}"
-            )
+            raise ValidationError(f"Invalid task status. Must be one of: {valid_statuses}")
 
     @classmethod
     def validate_percent_complete(cls, percent: Any) -> int:
@@ -501,11 +479,12 @@ class InputValidator:
     def validate_url(
         cls, url: str, allow_private_ips: bool = False, field_name: str = "url"
     ) -> str:
-        """Validate URL with SSRF protection.
+        """Validate URL with SSRF protection using urllib.parse.
 
         Args:
             url: The URL to validate
-            allow_private_ips: If False (default), block localhost and private IPs for SSRF protection
+            allow_private_ips: If False (default), block localhost and
+                private IPs for SSRF protection
             field_name: Name of the field for error messages
 
         Returns:
@@ -521,14 +500,16 @@ class InputValidator:
 
         # Check URL length
         if len(url) > cls.MAX_LENGTHS.get("url", 2048):
+            max_url_len = cls.MAX_LENGTHS.get("url", 2048)
             raise ValidationError(
-                f"{field_name} exceeds maximum length of {cls.MAX_LENGTHS.get('url', 2048)} characters"
+                f"{field_name} exceeds maximum length of {max_url_len} characters"
             )
 
-        # Check URL format using existing pattern
-        if not cls.PATTERNS["url"].match(url):
+        # Check for credential phishing attempts (@ in URL)
+        if "@" in url:
             raise ValidationError(
-                f"Invalid URL format for {field_name}. Must be a valid HTTPS URL."
+                f"Invalid URL format for {field_name}. "
+                "URLs with '@' are not allowed for security reasons."
             )
 
         # Handle FieldInfo objects from Pydantic Field defaults
@@ -537,76 +518,89 @@ class InputValidator:
         if isinstance(allow_private_ips, FieldInfo):
             allow_private_ips = allow_private_ips.default
 
+        # Use urllib.parse for URL parsing (standard library)
+        try:
+            parsed = urlparse(url)
+            if not parsed.scheme or not parsed.netloc:
+                raise ValidationError(
+                    f"Invalid URL format for {field_name}. Must be a valid URL."
+                )
+            allowed_schemes = ("http", "https") if allow_private_ips else ("https",)
+            if parsed.scheme not in allowed_schemes:
+                raise ValidationError(
+                    f"Invalid URL format for {field_name}. Only HTTPS is allowed for security."
+                )
+
+            # Validate port number if present
+            if parsed.port is not None:
+                if parsed.port < 1 or parsed.port > 65535:
+                    raise ValidationError(
+                        f"Invalid URL format for {field_name}. Port must be between 1 and 65535."
+                    )
+        except ValueError as e:
+            raise ValidationError(f"Invalid URL format for {field_name}: {str(e)}")
+
         # If SSRF protection is disabled, return early
         if allow_private_ips:
             return url
 
-        # Parse URL for SSRF validation
+        # SSRF protection: Validate hostname
+        hostname = parsed.hostname
+        if not hostname:
+            raise ValidationError(f"Invalid URL format for {field_name}: no hostname found")
+
+        # Check against blocked hostnames (case-insensitive)
+        if hostname.lower() in [h.lower() for h in cls.BLOCKED_HOSTNAMES]:
+            raise ValidationError(
+                f"URL validation failed for {field_name}: "
+                f"localhost and loopback addresses are not allowed for security reasons"
+            )
+
+        # Try to resolve the hostname to check for private IPs
         try:
-            parsed = urlparse(url)
-            hostname = parsed.hostname
+            # Get all IP addresses for the hostname
+            addr_info = socket.getaddrinfo(hostname, None)
+            ip_addresses = set()
 
-            if not hostname:
-                raise ValidationError(
-                    f"Invalid URL format for {field_name}: no hostname found"
-                )
+            for info in addr_info:
+                # info[4][0] contains the IP address
+                ip_addresses.add(info[4][0])
 
-            # Check against blocked hostnames (case-insensitive)
-            if hostname.lower() in [h.lower() for h in cls.BLOCKED_HOSTNAMES]:
-                raise ValidationError(
-                    f"URL validation failed for {field_name}: "
-                    f"localhost and loopback addresses are not allowed for security reasons"
-                )
+            # Check each resolved IP
+            for ip_str in ip_addresses:
+                try:
+                    ip = ipaddress.ip_address(ip_str)
 
-            # Try to resolve the hostname to check for private IPs
-            try:
-                # Get all IP addresses for the hostname
-                addr_info = socket.getaddrinfo(hostname, None)
-                ip_addresses = set()
-
-                for info in addr_info:
-                    # info[4][0] contains the IP address
-                    ip_addresses.add(info[4][0])
-
-                # Check each resolved IP
-                for ip_str in ip_addresses:
-                    try:
-                        ip = ipaddress.ip_address(ip_str)
-
-                        # Check if IP is private or in blocked ranges
-                        for private_range in cls.PRIVATE_IP_RANGES:
-                            if ip in private_range:
-                                raise ValidationError(
-                                    f"URL validation failed for {field_name}: "
-                                    f"URL resolves to a private or internal IP address ({ip_str}) "
-                                    f"which is not allowed for security reasons"
-                                )
-
-                        # Additional checks for special addresses
-                        if ip.is_private or ip.is_loopback or ip.is_link_local:
+                    # Check if IP is private or in blocked ranges
+                    for private_range in cls.PRIVATE_IP_RANGES:
+                        if ip in private_range:
                             raise ValidationError(
                                 f"URL validation failed for {field_name}: "
-                                f"URL resolves to a restricted IP address ({ip_str}) "
+                                f"URL resolves to a private or internal IP address ({ip_str}) "
                                 f"which is not allowed for security reasons"
                             )
 
-                    except ValueError:
-                        # If we can't parse as IP, it might be IPv6 or malformed
-                        # Be conservative and reject
-                        pass
+                    # Additional checks for special addresses
+                    if ip.is_private or ip.is_loopback or ip.is_link_local:
+                        raise ValidationError(
+                            f"URL validation failed for {field_name}: "
+                            f"URL resolves to a restricted IP address ({ip_str}) "
+                            f"which is not allowed for security reasons"
+                        )
 
-            except (socket.gaierror, socket.error) as e:
-                # If DNS resolution fails, we should be cautious
-                # Could be a non-existent domain or network issue
-                raise ValidationError(
-                    f"URL validation failed for {field_name}: "
-                    f"Unable to resolve hostname '{hostname}'. "
-                    f"Please verify the URL is correct and accessible."
-                )
+                except ValueError:
+                    # If we can't parse as IP, it might be IPv6 or malformed
+                    # Be conservative and reject
+                    pass
 
-        except ValueError as e:
-            # URL parsing failed
-            raise ValidationError(f"Invalid URL format for {field_name}: {str(e)}")
+        except (socket.gaierror, socket.error, UnicodeError):
+            # If DNS resolution fails, we should be cautious
+            # Could be a non-existent domain or network issue
+            raise ValidationError(
+                f"URL validation failed for {field_name}: "
+                f"Unable to resolve hostname '{hostname}'. "
+                f"Please verify the URL is correct and accessible."
+            )
 
         return url
 
