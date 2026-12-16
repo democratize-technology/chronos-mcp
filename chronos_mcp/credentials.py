@@ -5,7 +5,7 @@ This module provides secure storage for CalDAV passwords using the system keyrin
 when available, with fallback to configuration file (with warnings).
 """
 
-from typing import Any, Dict, Optional
+from typing import Any
 
 # Try to import keyring, but handle its absence gracefully
 try:
@@ -59,7 +59,7 @@ class CredentialManager:
         """Generate the keyring key for an account alias."""
         return f"{self.KEY_PREFIX}{alias}"
 
-    def get_password(self, alias: str, fallback_password: Optional[str] = None) -> Optional[str]:
+    def get_password(self, alias: str, fallback_password: str | None = None) -> str | None:
         """
         Retrieve password from keyring, with fallback to provided value.
 
@@ -144,14 +144,14 @@ class CredentialManager:
             logger.error(f"Failed to delete password from keyring: {e}")
             return False
 
-    def get_status(self) -> Dict[str, Any]:
+    def get_status(self) -> dict[str, Any]:
         """
         Get credential manager status information.
 
         Returns:
             Dictionary with status information
         """
-        status: Dict[str, Any] = {
+        status: dict[str, Any] = {
             "keyring_available": self.keyring_available,
             "backend": None,
             "backend_type": None,

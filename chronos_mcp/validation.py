@@ -20,7 +20,7 @@ import re
 import socket
 import unicodedata
 from datetime import datetime
-from typing import Any, Dict, List
+from typing import Any
 from urllib.parse import urlparse
 
 from .exceptions import ValidationError
@@ -104,9 +104,9 @@ class InputValidator:
     ]
 
     @classmethod
-    def validate_event(cls, event_data: Dict[str, Any]) -> Dict[str, Any]:
+    def validate_event(cls, event_data: dict[str, Any]) -> dict[str, Any]:
         """Validate and sanitize event data."""
-        sanitized: Dict[str, Any] = {}
+        sanitized: dict[str, Any] = {}
 
         if not event_data.get("summary"):
             raise ValidationError("Event summary is required")
@@ -262,7 +262,7 @@ class InputValidator:
             raise ValidationError(f"Invalid email address format: {email}")
 
     @classmethod
-    def validate_attendees(cls, attendees: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def validate_attendees(cls, attendees: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Validate attendee list."""
         if not isinstance(attendees, list):
             raise ValidationError("Attendees must be a list")
@@ -327,9 +327,9 @@ class InputValidator:
         return rrule
 
     @classmethod
-    def validate_task(cls, task_data: Dict[str, Any]) -> Dict[str, Any]:
+    def validate_task(cls, task_data: dict[str, Any]) -> dict[str, Any]:
         """Validate and sanitize task data."""
-        sanitized: Dict[str, Any] = {}
+        sanitized: dict[str, Any] = {}
 
         if not task_data.get("summary"):
             raise ValidationError("Task summary is required")
@@ -366,9 +366,9 @@ class InputValidator:
         return sanitized
 
     @classmethod
-    def validate_journal(cls, journal_data: Dict[str, Any]) -> Dict[str, Any]:
+    def validate_journal(cls, journal_data: dict[str, Any]) -> dict[str, Any]:
         """Validate and sanitize journal data."""
-        sanitized: Dict[str, Any] = {}
+        sanitized: dict[str, Any] = {}
 
         if not journal_data.get("summary"):
             raise ValidationError("Journal summary is required")
@@ -435,7 +435,7 @@ class InputValidator:
         return percent_val
 
     @classmethod
-    def validate_categories(cls, categories: Any) -> List[str]:
+    def validate_categories(cls, categories: Any) -> list[str]:
         """Validate categories list."""
         if not isinstance(categories, list):
             if isinstance(categories, str):
@@ -456,7 +456,7 @@ class InputValidator:
         return validated_categories
 
     @classmethod
-    def validate_related_to(cls, related_to: Any) -> List[str]:
+    def validate_related_to(cls, related_to: Any) -> list[str]:
         """Validate RELATED-TO UIDs list."""
         if not isinstance(related_to, list):
             if isinstance(related_to, str):
@@ -522,9 +522,7 @@ class InputValidator:
         try:
             parsed = urlparse(url)
             if not parsed.scheme or not parsed.netloc:
-                raise ValidationError(
-                    f"Invalid URL format for {field_name}. Must be a valid URL."
-                )
+                raise ValidationError(f"Invalid URL format for {field_name}. Must be a valid URL.")
             allowed_schemes = ("http", "https") if allow_private_ips else ("https",)
             if parsed.scheme not in allowed_schemes:
                 raise ValidationError(
@@ -532,13 +530,12 @@ class InputValidator:
                 )
 
             # Validate port number if present
-            if parsed.port is not None:
-                if parsed.port < 1 or parsed.port > 65535:
-                    raise ValidationError(
-                        f"Invalid URL format for {field_name}. Port must be between 1 and 65535."
-                    )
+            if parsed.port is not None and (parsed.port < 1 or parsed.port > 65535):
+                raise ValidationError(
+                    f"Invalid URL format for {field_name}. Port must be between 1 and 65535."
+                )
         except ValueError as e:
-            raise ValidationError(f"Invalid URL format for {field_name}: {str(e)}")
+            raise ValidationError(f"Invalid URL format for {field_name}: {e!s}")
 
         # If SSRF protection is disabled, return early
         if allow_private_ips:
@@ -593,7 +590,7 @@ class InputValidator:
                     # Be conservative and reject
                     pass
 
-        except (socket.gaierror, socket.error, UnicodeError):
+        except (OSError, socket.gaierror, UnicodeError):
             # If DNS resolution fails, we should be cautious
             # Could be a non-existent domain or network issue
             raise ValidationError(

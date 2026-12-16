@@ -6,7 +6,7 @@ iCalendar RRULE (recurrence rule) strings used in recurring events.
 
 import logging
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from dateutil.rrule import DAILY, MONTHLY, WEEKLY, YEARLY, rrulestr  # type: ignore[import-untyped]
 
@@ -31,7 +31,7 @@ class RRuleValidator:
     }
 
     @classmethod
-    def validate_rrule(cls, rrule_string: str) -> Tuple[bool, Optional[str]]:
+    def validate_rrule(cls, rrule_string: str) -> tuple[bool, str | None]:
         """
         Validate an RRULE string for safety and correctness.
 
@@ -62,8 +62,10 @@ class RRuleValidator:
             if freq_str not in cls.ALLOWED_FREQUENCIES:
                 return (
                     False,
-                    f"Frequency {freq_str} not allowed. "
-                    f"Use: {', '.join(cls.ALLOWED_FREQUENCIES.keys())}",
+                    (
+                        f"Frequency {freq_str} not allowed. "
+                        f"Use: {', '.join(cls.ALLOWED_FREQUENCIES.keys())}"
+                    ),
                 )
 
             # Check for end condition (COUNT or UNTIL)
@@ -111,8 +113,10 @@ class RRuleValidator:
                         if until_dt > max_future:
                             return (
                                 False,
-                                f"UNTIL date cannot be more than "
-                                f"{MAX_YEARS_AHEAD} years in the future",
+                                (
+                                    f"UNTIL date cannot be more than "
+                                    f"{MAX_YEARS_AHEAD} years in the future"
+                                ),
                             )
 
                     except ValueError:
@@ -138,11 +142,11 @@ class RRuleValidator:
             return True, None
 
         except Exception as e:
-            logger.error(f"Error validating RRULE: {str(e)}")
-            return False, f"Invalid RRULE format: {str(e)}"
+            logger.error(f"Error validating RRULE: {e!s}")
+            return False, f"Invalid RRULE format: {e!s}"
 
     @staticmethod
-    def _extract_value(rrule_string: str, param: str) -> Optional[str]:
+    def _extract_value(rrule_string: str, param: str) -> str | None:
         """Extract a parameter value from an RRULE string."""
         for part in rrule_string.split(";"):
             if part.startswith(f"{param}="):
@@ -154,9 +158,9 @@ class RRuleValidator:
         cls,
         rrule_string: str,
         start_date: datetime,
-        end_date: Optional[datetime] = None,
+        end_date: datetime | None = None,
         limit: int = MAX_INSTANCES_TO_EXPAND,
-    ) -> List[datetime]:
+    ) -> list[datetime]:
         """
         Expand recurring rule to individual occurrences.
         Args:
@@ -190,11 +194,11 @@ class RRuleValidator:
             return occurrences
 
         except Exception as e:
-            logger.error(f"Error expanding RRULE occurrences: {str(e)}")
+            logger.error(f"Error expanding RRULE occurrences: {e!s}")
             return []
 
     @classmethod
-    def get_rrule_info(cls, rrule_string: str) -> Dict[str, Any]:
+    def get_rrule_info(cls, rrule_string: str) -> dict[str, Any]:
         """
         Extract information from an RRULE string.
 
@@ -204,7 +208,7 @@ class RRuleValidator:
         Returns:
             Dictionary with RRULE components
         """
-        info: Dict[str, Any] = {
+        info: dict[str, Any] = {
             "frequency": None,
             "interval": 1,
             "count": None,

@@ -4,7 +4,6 @@ Task operations for Chronos MCP
 
 import uuid
 from datetime import datetime, timezone
-from typing import List, Optional
 
 import caldav  # type: ignore[import-untyped,import-not-found]
 from caldav import Event as CalDAVEvent
@@ -33,7 +32,7 @@ class TaskManager:
     def __init__(self, calendar_manager: CalendarManager):
         self.calendars = calendar_manager
 
-    def _get_default_account(self) -> Optional[str]:
+    def _get_default_account(self) -> str | None:
         try:
             return self.calendars.accounts.config.config.default_account
         except Exception:
@@ -43,14 +42,14 @@ class TaskManager:
         self,
         calendar_uid: str,
         summary: str,
-        description: Optional[str] = None,
-        due: Optional[datetime] = None,
-        priority: Optional[int] = None,
+        description: str | None = None,
+        due: datetime | None = None,
+        priority: int | None = None,
         status: TaskStatus = TaskStatus.NEEDS_ACTION,
-        related_to: Optional[List[str]] = None,
-        account_alias: Optional[str] = None,
-        request_id: Optional[str] = None,
-    ) -> Optional[Task]:
+        related_to: list[str] | None = None,
+        account_alias: str | None = None,
+        request_id: str | None = None,
+    ) -> Task | None:
         """Create a new task - raises exceptions on failure"""
         request_id = request_id or str(uuid.uuid4())
 
@@ -140,9 +139,9 @@ class TaskManager:
         self,
         task_uid: str,
         calendar_uid: str,
-        account_alias: Optional[str] = None,
-        request_id: Optional[str] = None,
-    ) -> Optional[Task]:
+        account_alias: str | None = None,
+        request_id: str | None = None,
+    ) -> Task | None:
         """Get a specific task by UID"""
         request_id = request_id or str(uuid.uuid4())
 
@@ -165,15 +164,15 @@ class TaskManager:
                 f"Error getting task '{task_uid}': {e}",
                 extra={"request_id": request_id},
             )
-            raise ChronosError(f"Failed to get task: {str(e)}", request_id=request_id)
+            raise ChronosError(f"Failed to get task: {e!s}", request_id=request_id)
 
     def list_tasks(
         self,
         calendar_uid: str,
-        status_filter: Optional[TaskStatus] = None,
-        account_alias: Optional[str] = None,
-        request_id: Optional[str] = None,
-    ) -> List[Task]:
+        status_filter: TaskStatus | None = None,
+        account_alias: str | None = None,
+        request_id: str | None = None,
+    ) -> list[Task]:
         """List all tasks in a calendar"""
         request_id = request_id or str(uuid.uuid4())
 
@@ -258,16 +257,16 @@ class TaskManager:
         self,
         task_uid: str,
         calendar_uid: str,
-        summary: Optional[str] = None,
-        description: Optional[str] = None,
-        due: Optional[datetime] = None,
-        priority: Optional[int] = None,
-        status: Optional[TaskStatus] = None,
-        percent_complete: Optional[int] = None,
-        related_to: Optional[List[str]] = None,
-        account_alias: Optional[str] = None,
-        request_id: Optional[str] = None,
-    ) -> Optional[Task]:
+        summary: str | None = None,
+        description: str | None = None,
+        due: datetime | None = None,
+        priority: int | None = None,
+        status: TaskStatus | None = None,
+        percent_complete: int | None = None,
+        related_to: list[str] | None = None,
+        account_alias: str | None = None,
+        request_id: str | None = None,
+    ) -> Task | None:
         """Update an existing task - raises exceptions on failure"""
         request_id = request_id or str(uuid.uuid4())
 
@@ -325,9 +324,8 @@ class TaskManager:
             if status is not None:
                 existing_task["STATUS"] = status.value
 
-            if percent_complete is not None:
-                if 0 <= percent_complete <= 100:
-                    existing_task["PERCENT-COMPLETE"] = percent_complete
+            if percent_complete is not None and 0 <= percent_complete <= 100:
+                existing_task["PERCENT-COMPLETE"] = percent_complete
 
             # Handle RELATED-TO property updates
             if related_to is not None:
@@ -362,15 +360,15 @@ class TaskManager:
                 extra={"request_id": request_id},
             )
             raise EventCreationError(
-                task_uid, f"Failed to update task: {str(e)}", request_id=request_id
+                task_uid, f"Failed to update task: {e!s}", request_id=request_id
             )
 
     def delete_task(
         self,
         calendar_uid: str,
         task_uid: str,
-        account_alias: Optional[str] = None,
-        request_id: Optional[str] = None,
+        account_alias: str | None = None,
+        request_id: str | None = None,
     ) -> bool:
         """Delete a task by UID - raises exceptions on failure"""
         request_id = request_id or str(uuid.uuid4())
@@ -408,8 +406,8 @@ class TaskManager:
             raise EventDeletionError(task_uid, str(e), request_id=request_id)
 
     def _parse_caldav_task(
-        self, caldav_event: CalDAVEvent, calendar_uid: str, account_alias: Optional[str]
-    ) -> Optional[Task]:
+        self, caldav_event: CalDAVEvent, calendar_uid: str, account_alias: str | None
+    ) -> Task | None:
         """Parse CalDAV VTODO to Task model"""
         try:
             # Parse iCalendar data

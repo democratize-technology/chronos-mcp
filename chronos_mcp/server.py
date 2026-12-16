@@ -54,8 +54,8 @@ except Exception as e:
 
 # Export all tools for backwards compatibility
 # This allows tests and existing code to import from server.py
-from .tools.accounts import add_account, list_accounts, remove_account, test_account  # noqa: E402
-from .tools.bulk import (  # noqa: E402
+from .tools.accounts import add_account, list_accounts, remove_account, test_account
+from .tools.bulk import (
     bulk_create_events,
     bulk_create_journals,
     bulk_create_tasks,
@@ -63,8 +63,8 @@ from .tools.bulk import (  # noqa: E402
     bulk_delete_journals,
     bulk_delete_tasks,
 )
-from .tools.calendars import create_calendar, delete_calendar, list_calendars  # noqa: E402
-from .tools.events import (  # noqa: E402
+from .tools.calendars import create_calendar, delete_calendar, list_calendars
+from .tools.events import (
     create_event,
     create_recurring_event,
     delete_event,
@@ -72,15 +72,15 @@ from .tools.events import (  # noqa: E402
     search_events,
     update_event,
 )
-from .tools.journals import (  # noqa: E402
+from .tools.journals import (
     create_journal,
     delete_journal,
     list_journals,
     update_journal,
 )
-from .tools.tasks import create_task, delete_task, list_tasks, update_task  # noqa: E402
+from .tools.tasks import create_task, delete_task, list_tasks, update_task
 
-__all__ = [
+__all__ = [  # noqa: RUF022 - grouped by domain, not alphabetically
     # Account tools
     "add_account",
     "list_accounts",
@@ -127,8 +127,8 @@ def main():
 
     except KeyboardInterrupt:
         logger.info("Server shutdown requested")
-    except Exception as e:
-        logger.error("Server error: %s", e, exc_info=True)
+    except Exception:
+        logger.exception("Server error")
         raise
 
 

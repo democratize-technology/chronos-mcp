@@ -5,7 +5,7 @@ Configuration management for Chronos MCP
 import json
 import os
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 from pydantic import BaseModel, Field, HttpUrl
 
@@ -19,8 +19,8 @@ logger = setup_logging()
 class ChronosConfig(BaseModel):
     """Main configuration"""
 
-    accounts: Dict[str, Account] = Field(default_factory=dict, description="Configured accounts")
-    default_account: Optional[str] = Field(None, description="Default account alias")
+    accounts: dict[str, Account] = Field(default_factory=dict, description="Configured accounts")
+    default_account: str | None = Field(None, description="Default account alias")
 
 
 class ConfigManager:
@@ -92,11 +92,12 @@ class ConfigManager:
                 # Store password in keyring if available
                 if env_password:
                     credential_manager = get_credential_manager()
-                    if credential_manager.keyring_available:
-                        if credential_manager.set_password("default", env_password):
-                            logger.info("Environment password stored in keyring")
-                            # Don't include password in account object if stored in keyring
-                            env_account.password = None
+                    if credential_manager.keyring_available and credential_manager.set_password(
+                        "default", env_password
+                    ):
+                        logger.info("Environment password stored in keyring")
+                        # Don't include password in account object if stored in keyring
+                        env_account.password = None
 
                 self.config.accounts["default"] = env_account
                 if not self.config.default_account:
@@ -109,7 +110,7 @@ class ConfigManager:
 
         credential_manager = get_credential_manager()
 
-        data: Dict[str, Any] = {
+        data: dict[str, Any] = {
             "accounts": {},
             "default_account": self.config.default_account,
         }
@@ -175,7 +176,7 @@ class ConfigManager:
                 self.config.default_account = next(iter(self.config.accounts), None)
             self.save_config()
 
-    def get_account(self, alias: Optional[str] = None) -> Optional[Account]:
+    def get_account(self, alias: str | None = None) -> Account | None:
         """Get an account by alias or return default"""
         if alias:
             return self.config.accounts.get(alias)
@@ -183,6 +184,6 @@ class ConfigManager:
             return self.config.accounts.get(self.config.default_account)
         return None
 
-    def list_accounts(self) -> Dict[str, Account]:
+    def list_accounts(self) -> dict[str, Account]:
         """List all configured accounts"""
         return self.config.accounts
