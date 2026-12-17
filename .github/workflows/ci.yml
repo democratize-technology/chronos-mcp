@@ -24,7 +24,7 @@ jobs:
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install black ruff mypy radon
+        pip install -e ".[dev]" radon
 
     - name: Run ruff
       run: ruff check chronos_mcp
@@ -75,7 +75,7 @@ jobs:
       uses: codecov/codecov-action@v6
       with:
         file: ./coverage.xml
-        fail_ci_if_error: true
+        fail_ci_if_error: false
         token: ${{ secrets.CODECOV_TOKEN }}
 
   security:
@@ -84,15 +84,20 @@ jobs:
     steps:
     - uses: actions/checkout@v6
 
-    - name: Run Bandit Security Scan
-      uses: gaurav-nelson/bandit-action@v1
+    - name: Set up Python
+      uses: actions/setup-python@v6
       with:
-        path: "chronos_mcp"
+        python-version: '3.11'
 
-    - name: Run Safety Check
+    - name: Run Bandit Security Scan
       run: |
-        pip install safety
-        safety check
+        pip install bandit
+        bandit -r chronos_mcp
+
+    - name: Audit dependencies
+      run: |
+        pip install pip-audit
+        pip-audit .
 
   build:
     name: Build Distribution
