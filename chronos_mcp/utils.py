@@ -3,7 +3,6 @@ Utility functions for Chronos MCP
 """
 
 from datetime import datetime, timezone
-from typing import Optional, Tuple, Union
 
 from dateutil import parser  # type: ignore[import-untyped]
 from icalendar import Event as iEvent  # type: ignore[import-untyped]
@@ -13,7 +12,7 @@ from .logging_config import setup_logging
 logger = setup_logging()
 
 
-def parse_datetime(dt_str: Union[str, datetime]) -> datetime:
+def parse_datetime(dt_str: str | datetime) -> datetime:
     """Parse datetime string or return datetime object"""
     if isinstance(dt_str, datetime):
         return dt_str
@@ -83,7 +82,7 @@ def create_ical_event(event_data: dict) -> iEvent:
     return event
 
 
-def validate_rrule(rrule: str) -> Tuple[bool, Optional[str]]:
+def validate_rrule(rrule: str) -> tuple[bool, str | None]:
     """
     Validate RRULE syntax according to RFC 5545.
 
