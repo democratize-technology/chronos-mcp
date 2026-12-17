@@ -108,8 +108,7 @@ def fixed_offset_vtimezone(tz: tzinfo) -> iTimezone:
     single-phase (no DST) VTIMEZONE so the reference resolves.
     """
     name = tz.tzname(None)
-    offset = tz.utcoffset(None)
-    assert offset is not None  # fixed-offset tz always has one
+    offset = tz.utcoffset(None) or timedelta(0)
     total_seconds = int(offset.total_seconds())
     sign = "+" if total_seconds >= 0 else "-"
     total_seconds = abs(total_seconds)
